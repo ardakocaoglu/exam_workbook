@@ -31,7 +31,11 @@ def render_tab_test(api_key: str):
         if not havuz:
             st.info("⚠️ Bu havuzda soru bulunmuyor. Önce ➕ Soru Ekle sekmesinden soru ekleyin.")
             return
-        n = st.slider("Soru Sayısı", min_value=1, max_value=len(havuz), value=min(10, len(havuz)))
+        if len(havuz) == 1:
+            st.caption("Havuzda 1 soru var — test tek sorudan oluşacak.")
+            n = 1
+        else:
+            n = st.slider("Soru Sayısı", min_value=1, max_value=len(havuz), value=min(10, len(havuz)))
         if st.button("🚀 Testi Başlat", type="primary"):
             st.session_state["test_phase"] = "cozum"
             st.session_state["test_sorular"] = sample_questions(havuz, n)
