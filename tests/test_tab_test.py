@@ -19,3 +19,7 @@ def test_score_test_counts():
     ]
     assert score_test(sorular, {1: "A", 2: "C"}) == (1, 1, 1)
     assert score_test(sorular, {}) == (0, 0, 3)
+
+def test_render_tab_test_exists():
+    import components.tab_test
+    assert hasattr(components.tab_test, "render_tab_test")
