@@ -122,3 +122,42 @@ def get_stats(db_path: Path = None) -> Dict[str, Any]:
         "total": total,
         "by_ders": by_ders
     }
+
+def update_user_answer(q_id: int, cevap: Optional[str] = None, db_path: Path = None) -> bool:
+    init_db(db_path)
+    conn = get_connection(db_path)
+    cursor = conn.cursor()
+    val = cevap.strip().upper() if cevap and cevap.strip() else None
+    cursor.execute("UPDATE questions SET kullanici_cevabi = ? WHERE id = ?", (val, q_id))
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+def update_user_answers(answers: Dict[int, str], db_path: Path = None) -> int:
+    init_db(db_path)
+    conn = get_connection(db_path)
+    cursor = conn.cursor()
+    count = 0
+    try:
+        for q_id, cevap in answers.items():
+            val = cevap.strip().upper() if cevap and cevap.strip() else None
+            cursor.execute("UPDATE questions SET kullanici_cevabi = ? WHERE id = ?", (val, q_id))
+            count += cursor.rowcount
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return count
+
+def get_wrong_questions(db_path: Path = None) -> List[Dict[str, Any]]:
+    init_db(db_path)
+    conn = get_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM questions WHERE kullanici_cevabi IS NOT NULL AND kullanici_cevabi != dogru_cevap ORDER BY id DESC")
+    rows = cursor.fetchall()
+    result = [dict(row) for row in rows]
+    conn.close()
+    return result

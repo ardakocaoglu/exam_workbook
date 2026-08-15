@@ -81,3 +81,27 @@ def test_migration_adds_user_answer_column(tmp_path):
     cols = [r[1] for r in conn.execute("PRAGMA table_info(questions)").fetchall()]
     assert "kullanici_cevabi" in cols
     conn.close()
+
+def test_update_user_answer_sets_and_clears(test_db):
+    q_id = database.add_question({"ders": "Tarih", "soru_metni": "S1", "dogru_cevap": "A"}, db_path=test_db)
+    assert database.update_user_answer(q_id, "B", db_path=test_db) is True
+    assert database.get_question_by_id(q_id, db_path=test_db)["kullanici_cevabi"] == "B"
+    assert database.update_user_answer(q_id, None, db_path=test_db) is True
+    assert database.get_question_by_id(q_id, db_path=test_db)["kullanici_cevabi"] is None
+
+def test_update_user_answers_batch(test_db):
+    ids = [database.add_question({"ders": "Tarih", "soru_metni": f"S{i}", "dogru_cevap": "A"}, db_path=test_db) for i in range(3)]
+    count = database.update_user_answers({ids[0]: "A", ids[1]: "B"}, db_path=test_db)
+    assert count == 2
+    assert database.get_question_by_id(ids[0], db_path=test_db)["kullanici_cevabi"] == "A"
+    assert database.get_question_by_id(ids[1], db_path=test_db)["kullanici_cevabi"] == "B"
+    assert database.get_question_by_id(ids[2], db_path=test_db)["kullanici_cevabi"] is None
+
+def test_get_wrong_questions(test_db):
+    dogru_id = database.add_question({"ders": "Tarih", "soru_metni": "D", "dogru_cevap": "A", "kullanici_cevabi": "A"}, db_path=test_db)
+    yanlis_id = database.add_question({"ders": "Tarih", "soru_metni": "Y", "dogru_cevap": "B", "kullanici_cevabi": "C"}, db_path=test_db)
+    bos_id = database.add_question({"ders": "Tarih", "soru_metni": "B", "dogru_cevap": "C"}, db_path=test_db)
+    wrong_ids = [w["id"] for w in database.get_wrong_questions(db_path=test_db)]
+    assert yanlis_id in wrong_ids
+    assert dogru_id not in wrong_ids
+    assert bos_id not in wrong_ids
