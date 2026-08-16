@@ -35,6 +35,9 @@ def init_db(db_path: Path = None):
         cursor.execute("ALTER TABLE questions DROP COLUMN konu")
     if "kullanici_cevabi" not in columns:
         cursor.execute("ALTER TABLE questions ADD COLUMN kullanici_cevabi TEXT")
+    if "kpss_grubu" not in columns:
+        cursor.execute("ALTER TABLE questions ADD COLUMN kpss_grubu TEXT DEFAULT 'Önlisans'")
+        cursor.execute("UPDATE questions SET kpss_grubu = 'Önlisans' WHERE kpss_grubu IS NULL")
     conn.commit()
     conn.close()
 
@@ -43,8 +46,8 @@ def add_question(data: Dict[str, Any], db_path: Path = None) -> int:
     conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO questions (ders, soru_metni, sik_a, sik_b, sik_c, sik_d, sik_e, dogru_cevap, cozum, sinav_adi, yil, kullanici_cevabi)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO questions (ders, soru_metni, sik_a, sik_b, sik_c, sik_d, sik_e, dogru_cevap, cozum, sinav_adi, yil, kullanici_cevabi, kpss_grubu)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         data.get("ders", "").strip(),
         data.get("soru_metni", "").strip(),
@@ -57,14 +60,15 @@ def add_question(data: Dict[str, Any], db_path: Path = None) -> int:
         data.get("cozum", "").strip() if data.get("cozum") else None,
         data.get("sinav_adi", "").strip() if data.get("sinav_adi") else None,
         int(data["yil"]) if data.get("yil") else None,
-        data.get("kullanici_cevabi", "").strip().upper() if data.get("kullanici_cevabi") else None
+        data.get("kullanici_cevabi", "").strip().upper() if data.get("kullanici_cevabi") else None,
+        data.get("kpss_grubu") or "Önlisans"
     ))
     q_id = cursor.lastrowid
     conn.commit()
     conn.close()
     return q_id
 
-def get_questions(ders: Optional[str] = None, search: Optional[str] = None, db_path: Path = None) -> List[Dict[str, Any]]:
+def get_questions(ders: Optional[str] = None, search: Optional[str] = None, kpss_grubu: Optional[str] = None, db_path: Path = None) -> List[Dict[str, Any]]:
     init_db(db_path)
     conn = get_connection(db_path)
     cursor = conn.cursor()
@@ -75,6 +79,9 @@ def get_questions(ders: Optional[str] = None, search: Optional[str] = None, db_p
     if ders and ders != "Tümü":
         query += " AND ders = ?"
         params.append(ders)
+    if kpss_grubu and kpss_grubu != "Tümü":
+        query += " AND kpss_grubu = ?"
+        params.append(kpss_grubu)
     if search:
         query += " AND (soru_metni LIKE ? OR sinav_adi LIKE ?)"
         term = f"%{search}%"
@@ -117,10 +124,14 @@ def get_stats(db_path: Path = None) -> Dict[str, Any]:
     cursor.execute("SELECT ders, COUNT(*) as count FROM questions GROUP BY ders")
     by_ders = {row["ders"]: row["count"] for row in cursor.fetchall()}
 
+    cursor.execute("SELECT kpss_grubu, COUNT(*) as count FROM questions GROUP BY kpss_grubu")
+    by_grup = {row["kpss_grubu"] or "Önlisans": row["count"] for row in cursor.fetchall()}
+
     conn.close()
     return {
         "total": total,
-        "by_ders": by_ders
+        "by_ders": by_ders,
+        "by_grup": by_grup
     }
 
 def update_user_answer(q_id: int, cevap: Optional[str] = None, db_path: Path = None) -> bool:
@@ -152,11 +163,22 @@ def update_user_answers(answers: Dict[int, str], db_path: Path = None) -> int:
         conn.close()
     return count
 
-def get_wrong_questions(db_path: Path = None) -> List[Dict[str, Any]]:
+def get_wrong_questions(ders: Optional[str] = None, kpss_grubu: Optional[str] = None, include_unanswered: bool = False, db_path: Path = None) -> List[Dict[str, Any]]:
     init_db(db_path)
     conn = get_connection(db_path)
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM questions WHERE kullanici_cevabi IS NOT NULL AND kullanici_cevabi != dogru_cevap ORDER BY id DESC")
+    query = "SELECT * FROM questions WHERE (kullanici_cevabi IS NOT NULL AND kullanici_cevabi != dogru_cevap)"
+    params = []
+    if include_unanswered:
+        query = "SELECT * FROM questions WHERE (kullanici_cevabi IS NOT NULL AND kullanici_cevabi != dogru_cevap) OR kullanici_cevabi IS NULL"
+    if ders and ders != "Tümü":
+        query += " AND ders = ?"
+        params.append(ders)
+    if kpss_grubu and kpss_grubu != "Tümü":
+        query += " AND kpss_grubu = ?"
+        params.append(kpss_grubu)
+    query += " ORDER BY id DESC"
+    cursor.execute(query, params)
     rows = cursor.fetchall()
     result = [dict(row) for row in rows]
     conn.close()

@@ -7,13 +7,13 @@ from components.tab_question_bank import render_tab_question_bank
 from components.tab_stats import render_tab_stats
 
 st.set_page_config(
-    page_title="Önlisans KPSS Genel Kültür RAG",
+    page_title="KPSS Genel Kültür RAG",
     page_icon="🎓",
     layout="wide"
 )
 
 def main():
-    st.title("🎓 Önlisans KPSS Genel Kültür Çalışma & RAG Asistan")
+    st.title("🎓 KPSS Genel Kültür Çalışma & RAG Asistan")
 
     # Sidebar Configuration
     with st.sidebar:
@@ -36,6 +36,9 @@ def main():
             st.warning("⚠️ API Anahtarı Girilmedi")
 
         st.divider()
+        st.markdown("### 📌 Desteklenen KPSS Grupları")
+        for g in config.KPSS_GRUPLARI:
+            st.markdown(f"- {g}")
         st.markdown("### 📌 KPSS Dersleri")
         for d in config.DERS_LISTESI:
             st.markdown(f"- {d}")

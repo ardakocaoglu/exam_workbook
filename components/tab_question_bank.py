@@ -10,11 +10,12 @@ def render_tab_question_bank(api_key: str):
 
     col1, col2, col3 = st.columns([1, 1, 2])
     with col1:
+        f_grup = st.selectbox("KPSS Grubu", ["Tümü"] + config.KPSS_GRUPLARI, key="bank_grup")
         f_ders = st.selectbox("Ders Filtresi", ["Tümü"] + config.DERS_LISTESI, key="bank_ders")
     with col2:
         search_query = st.text_input("Arama (Soru, Sınav)", placeholder="Kelime yazın...", key="bank_search")
 
-    questions = database.get_questions(ders=f_ders, search=search_query)
+    questions = database.get_questions(ders=f_ders, search=search_query, kpss_grubu=f_grup)
     st.markdown(f"**Bulunan Soru Sayısı:** {len(questions)}")
 
     if questions:
@@ -26,7 +27,7 @@ def render_tab_question_bank(api_key: str):
             axis=1,
         )
         st.dataframe(
-            df[["id", "ders", "soru_metni", "dogru_cevap", "kullanici_cevabi", "Durum", "sinav_adi", "yil", "eklenme_tarihi"]],
+            df[["id", "kpss_grubu", "ders", "soru_metni", "dogru_cevap", "kullanici_cevabi", "Durum", "sinav_adi", "yil", "eklenme_tarihi"]],
             use_container_width=True
         )
 

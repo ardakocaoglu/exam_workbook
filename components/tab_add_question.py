@@ -37,6 +37,7 @@ def render_tab_add_question(api_key: str):
 
         col1, col2 = st.columns(2)
         with col1:
+            kpss_grubu = st.selectbox("KPSS Grubu *", config.KPSS_GRUPLARI, key=f"add_grup{ctx_suffix}")
             ders = st.selectbox("Ders *", config.DERS_LISTESI, key=f"add_ders{ctx_suffix}")
             sinav_adi = st.text_input("Sınav / Deneme Adı", placeholder="Örn: 2022 Önlisans KPSS, Yediiklim Deneme 3", key=f"add_sinav{ctx_suffix}")
         with col2:
@@ -83,6 +84,7 @@ def render_tab_add_question(api_key: str):
                 return
 
             q_data = {
+                "kpss_grubu": kpss_grubu,
                 "ders": ders,
                 "soru_metni": soru_metni,
                 "sik_a": sik_a, "sik_b": sik_b, "sik_c": sik_c, "sik_d": sik_d, "sik_e": sik_e,

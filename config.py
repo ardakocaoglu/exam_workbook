@@ -16,6 +16,11 @@ LLM_MODEL = "gemini-3.1-flash-lite"
 
 DERS_LISTESI = ["Tarih", "Coğrafya", "Vatandaşlık", "Güncel Bilgi"]
 
+KPSS_GRUPLARI = ["Önlisans", "Lisans", "Ortaöğretim"]
+
+# Asistanın ürettiği soruların soru bankasında ayırt edilmesi için kullanılan etiket
+AI_SINAV_ADI = "🤖 AI Üretimi"
+
 def get_api_key(custom_key: str = None) -> str:
     """Retrieve API key from explicit argument, environment variable, or return empty."""
     if custom_key and custom_key.strip():

@@ -1,5 +1,6 @@
 import random
 import streamlit as st
+import config
 import database
 
 def sample_questions(havuz: list, n: int, rng=None) -> list:
@@ -26,8 +27,24 @@ def render_tab_test(api_key: str):
     phase = st.session_state.get("test_phase", "ayar")
 
     if phase == "ayar":
-        mod = st.radio("Test Havuzu", ["Karışık", "Yanlışlar"], horizontal=True)
-        havuz = database.get_wrong_questions() if mod == "Yanlışlar" else database.get_questions()
+        mod = st.radio(
+            "Test Havuzu",
+            ["Karışık", "Yanlışlar", "Yanlışlar + Çözülmemişler"],
+            horizontal=True,
+            help="'Yanlışlar + Çözülmemişler' havuzu, yanlış cevapladığınız ve henüz cevap girmediğiniz soruları birleştirir."
+        )
+        f1, f2 = st.columns(2)
+        with f1:
+            grup_filtre = st.selectbox("KPSS Grubu", ["Tümü"] + config.KPSS_GRUPLARI, key="test_grup_filter")
+        with f2:
+            ders_filtre = st.selectbox("Ders", ["Tümü"] + config.DERS_LISTESI, key="test_ders_filter")
+
+        if mod == "Karışık":
+            havuz = database.get_questions(ders=ders_filtre, kpss_grubu=grup_filtre)
+        elif mod == "Yanlışlar":
+            havuz = database.get_wrong_questions(ders=ders_filtre, kpss_grubu=grup_filtre)
+        else:
+            havuz = database.get_wrong_questions(ders=ders_filtre, kpss_grubu=grup_filtre, include_unanswered=True)
         if not havuz:
             st.info("⚠️ Bu havuzda soru bulunmuyor. Önce ➕ Soru Ekle sekmesinden soru ekleyin.")
             return
