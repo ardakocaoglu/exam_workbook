@@ -43,3 +43,21 @@ def test_vector_store_add_and_search(mock_genai_client, mock_chroma_dir):
     assert len(results) == 1
     assert results[0]["id"] == 1
     assert results[0]["metadata"]["ders"] == "Tarih"
+
+@patch("vector_store.genai.Client")
+def test_vector_store_batch_and_reindex(mock_genai_client, mock_chroma_dir):
+    mock_client_instance = MagicMock()
+    mock_genai_client.return_value = mock_client_instance
+    mock_embedding_res = MagicMock()
+    mock_embedding_res.embeddings = [MagicMock(values=[0.1] * 768), MagicMock(values=[0.2] * 768)]
+    mock_client_instance.models.embed_content.return_value = mock_embedding_res
+
+    vstore = vector_store.KPSSVectorStore(chroma_dir=mock_chroma_dir)
+    questions = [
+        {"id": 10, "ders": "Tarih", "soru_metni": "S1", "dogru_cevap": "A"},
+        {"id": 20, "ders": "Coğrafya", "soru_metni": "S2", "dogru_cevap": "B"}
+    ]
+
+    vstore.reindex(api_key="fake-key", questions=questions)
+    ids = vstore.get_ids()
+    assert ids == {10, 20}

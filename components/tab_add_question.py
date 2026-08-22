@@ -35,11 +35,38 @@ def render_tab_add_question(api_key: str):
         context_id = st.session_state.get("_add_context_id", 0)
         ctx_suffix = f"_{context_id}"
 
+        # Sınav / Deneme seçenekleri listesi
+        existing_exams = database.get_existing_exam_names()
+        base_presets = config.VARSAYILAN_SINAV_DENEME_ADLARI[:]
+        custom_from_db = [e for e in existing_exams if e and e not in base_presets and not e.startswith("🤖")]
+        sinav_options = base_presets + custom_from_db + ["➕ Başka Deneme / Sınav Adı Ekle (+)"]
+
+        turu_options = config.SINAV_TURLERI + ["➕ Diğer Sınav Türü Ekle (+)"]
+        ders_options = config.DERS_LISTESI + ["➕ Diğer Ders Ekle (+)"]
+
         col1, col2 = st.columns(2)
         with col1:
-            kpss_grubu = st.selectbox("KPSS Grubu *", config.KPSS_GRUPLARI, key=f"add_grup{ctx_suffix}")
-            ders = st.selectbox("Ders *", config.DERS_LISTESI, key=f"add_ders{ctx_suffix}")
-            sinav_adi = st.text_input("Sınav / Deneme Adı", placeholder="Örn: 2022 Önlisans KPSS, Yediiklim Deneme 3", key=f"add_sinav{ctx_suffix}")
+            selected_turu = st.selectbox("Sınav Türü / Grubu *", turu_options, key=f"add_turu{ctx_suffix}")
+            if selected_turu == "➕ Diğer Sınav Türü Ekle (+)":
+                custom_turu = st.text_input("Özel Sınav Türünü Girin *", placeholder="Örn: PMYO, JSGA, Görevde Yükselme...", key=f"add_custom_turu{ctx_suffix}")
+                final_sinav_turu = custom_turu.strip() if custom_turu.strip() else "Diğer"
+            else:
+                final_sinav_turu = selected_turu
+
+            selected_ders = st.selectbox("Ders *", ders_options, key=f"add_ders{ctx_suffix}")
+            if selected_ders == "➕ Diğer Ders Ekle (+)":
+                custom_ders = st.text_input("Özel Ders Adını Girin *", placeholder="Örn: Hukuk, İktisat, Biyoloji...", key=f"add_custom_ders{ctx_suffix}")
+                final_ders = custom_ders.strip() if custom_ders.strip() else "Diğer"
+            else:
+                final_ders = selected_ders
+
+            selected_sinav = st.selectbox("Sınav / Deneme Adı", sinav_options, key=f"add_sinav_sel{ctx_suffix}")
+            if selected_sinav == "➕ Başka Deneme / Sınav Adı Ekle (+)":
+                custom_sinav = st.text_input("Sınav / Deneme Adını Yazın *", placeholder="Örn: 2024 Lisans KPSS, Yediiklim TG-3, Pegem Deneme 5...", key=f"add_custom_sinav{ctx_suffix}")
+                final_sinav_adi = custom_sinav.strip()
+            else:
+                final_sinav_adi = selected_sinav
+
         with col2:
             dogru_cevap = st.selectbox("Doğru Cevap *", ["A", "B", "C", "D", "E"], key=f"add_dogru{qf_suffix}")
             kullanici_cevabi = st.selectbox(
@@ -84,13 +111,14 @@ def render_tab_add_question(api_key: str):
                 return
 
             q_data = {
-                "kpss_grubu": kpss_grubu,
-                "ders": ders,
+                "sinav_turu": final_sinav_turu,
+                "kpss_grubu": final_sinav_turu,
+                "ders": final_ders,
                 "soru_metni": soru_metni,
                 "sik_a": sik_a, "sik_b": sik_b, "sik_c": sik_c, "sik_d": sik_d, "sik_e": sik_e,
                 "dogru_cevap": dogru_cevap,
                 "cozum": cozum,
-                "sinav_adi": sinav_adi,
+                "sinav_adi": final_sinav_adi,
                 "yil": int(yil),
                 "kullanici_cevabi": None if kullanici_cevabi == "—" else kullanici_cevabi,
             }
@@ -115,15 +143,19 @@ def render_tab_add_question(api_key: str):
             try:
                 questions_list = json.load(uploaded_file)
                 if isinstance(questions_list, list):
-                    if st.button(f"📥 {len(questions_list)} Adet Soruyu İçe Aktar"):
-                        vstore = KPSSVectorStore() if api_key else None
-                        added_count = 0
-                        for q in questions_list:
-                            q_id = database.add_question(q)
-                            if vstore and api_key:
-                                vstore.add_question(q_id, q, api_key)
-                            added_count += 1
-                        st.success(f"🎉 Toplam {added_count} soru verisetine başarıyla eklendi!")
+                    if st.button(f"📥 {len(questions_list)} Adet Soruyu Hızlıca İçe Aktar", type="primary"):
+                        with st.spinner(f"{len(questions_list)} soru veritabanına ve vektör deposuna kaydediliyor..."):
+                            for q in questions_list:
+                                grup = q.get("sinav_turu") or q.get("kpss_grubu") or "KPSS Lisans"
+                                q["sinav_turu"] = grup
+                                q["kpss_grubu"] = grup
+                            inserted_ids = database.bulk_add_questions(questions_list)
+                            if api_key and inserted_ids:
+                                for q, q_id in zip(questions_list, inserted_ids):
+                                    q["id"] = q_id
+                                vstore = KPSSVectorStore()
+                                vstore.add_questions_batch(questions_list, api_key)
+                        st.success(f"🎉 Toplam {len(inserted_ids)} soru verisetine ve vektör deposuna başarıyla eklendi!")
                 else:
                     st.error("JSON formatı bir liste [ { ... } ] olmalıdır.")
             except Exception as e:

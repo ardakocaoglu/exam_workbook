@@ -1,5 +1,6 @@
 import streamlit as st
 import config
+import database
 from components.tab_rag import render_tab_rag
 from components.tab_test import render_tab_test
 from components.tab_add_question import render_tab_add_question
@@ -7,13 +8,15 @@ from components.tab_question_bank import render_tab_question_bank
 from components.tab_stats import render_tab_stats
 
 st.set_page_config(
-    page_title="KPSS Genel Kültür RAG",
+    page_title="Sınav Hazırlık & Genel Kültür RAG",
     page_icon="🎓",
     layout="wide"
 )
 
 def main():
-    st.title("🎓 KPSS Genel Kültür Çalışma & RAG Asistan")
+    database.init_db()
+
+    st.title("🎓 Sınav Hazırlık & Genel Kültür Çalışma Asistanı")
 
     # Sidebar Configuration
     with st.sidebar:
@@ -36,12 +39,14 @@ def main():
             st.warning("⚠️ API Anahtarı Girilmedi")
 
         st.divider()
-        st.markdown("### 📌 Desteklenen KPSS Grupları")
-        for g in config.KPSS_GRUPLARI:
+        st.markdown("### 📌 Desteklenen Sınavlar")
+        for g in config.SINAV_TURLERI[:10]:
             st.markdown(f"- {g}")
-        st.markdown("### 📌 KPSS Dersleri")
-        for d in config.DERS_LISTESI:
+        st.markdown("- ve diğer tüm sınavlar...")
+        st.markdown("### 📌 Dersler")
+        for d in config.DERS_LISTESI[:6]:
             st.markdown(f"- {d}")
+        st.markdown("- ve diğer dersler...")
 
     # Tabs Navigation
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
