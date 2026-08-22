@@ -122,3 +122,65 @@ def test_manual_reference_questions_support(mock_vstore_cls, mock_genai_cls, moc
     assert "Manuel referans soru" in prompt_sent
 
 
+@pytest.mark.parametrize("tarz,expected_str", [
+    ("hafiza", "HAFIZA TEKNİKLERİ"),
+    ("karsilastirma", "KARŞILAŞTIRMA"),
+    ("kapsamli", "KAPSAMLI")
+])
+@patch("rag_engine.genai.Client")
+@patch("rag_engine.KPSSVectorStore")
+def test_anlatim_tarzi_variations(mock_vstore_cls, mock_genai_cls, tarz, expected_str):
+    mock_vstore_inst = MagicMock()
+    mock_vstore_cls.return_value = mock_vstore_inst
+    mock_vstore_inst.search_similar.return_value = []
+
+    mock_genai_inst = MagicMock()
+    mock_genai_cls.return_value = mock_genai_inst
+    mock_response = MagicMock(text="Yanıt")
+    mock_genai_inst.models.generate_content.return_value = mock_response
+
+    engine = rag_engine.KPSSRAGEngine(vector_store=mock_vstore_inst)
+    engine.generate_response(
+        user_query="Coğrafya iklim tipleri",
+        api_key="fake",
+        mode="sohbet",
+        anlatim_tarzi=tarz
+    )
+    prompt_sent = mock_genai_inst.models.generate_content.call_args.kwargs["contents"][0]
+    assert expected_str in prompt_sent
+
+
+@patch("rag_engine.database.get_question_by_id")
+@patch("rag_engine.genai.Client")
+@patch("rag_engine.KPSSVectorStore")
+def test_stream_response_with_manual_ref_ids(mock_vstore_cls, mock_genai_cls, mock_get_q):
+    mock_vstore_inst = MagicMock()
+    mock_vstore_cls.return_value = mock_vstore_inst
+    mock_get_q.return_value = {
+        "id": 99,
+        "ders": "Vatandaşlık",
+        "soru_metni": "Anayasa Mahkemesi üye sayısı",
+        "dogru_cevap": "C"
+    }
+
+    mock_genai_inst = MagicMock()
+    mock_genai_cls.return_value = mock_genai_inst
+    mock_genai_inst.models.generate_content_stream.return_value = [MagicMock(text="Chunk1")]
+
+    engine = rag_engine.KPSSRAGEngine(vector_store=mock_vstore_inst)
+    stream_gen, sources = engine.stream_response(
+        user_query="Anayasa hukuku",
+        api_key="fake",
+        mode="benzer",
+        manual_ref_ids=[99]
+    )
+
+    chunks = list(stream_gen)
+    assert chunks == ["Chunk1"]
+    assert len(sources) == 1
+    assert sources[0]["id"] == 99
+    prompt_sent = mock_genai_inst.models.generate_content_stream.call_args.kwargs["contents"][1]
+    assert "Anayasa Mahkemesi üye sayısı" in prompt_sent
+
+
+
